@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SmartPark — Intelligent Parking System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<style>
+/* ═══════════════════════════════════════════════
+   TOKENS & RESET
+═══════════════════════════════════════════════ */
+:root {
+  --bg: #0a0a0f;
+  --surface: #111118;
+  --surface2: #18181f;
+  --border: #2a2a35;
+  --accent: #00e5a0;
+  --accent2: #7c6af7;
+  --warn: #ff6b35;
+  --red: #ff3d5a;
+  --text: #f0f0f5;
+  --muted: #6b6b80;
+  --card-radius: 16px;
+  --font-display: 'Syne', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  min-height: 100vh;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* ═══════════════════════════════════════════════
+   BACKGROUND GRID
+═══════════════════════════════════════════════ */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,229,160,.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,160,.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+}
+
+/* ═══════════════════════════════════════════════
+   HEADER
+═══════════════════════════════════════════════ */
+header {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(10,10,15,.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 64px;
+}
+.logo {
+  font-family: var(--font-display);
+  font-size: 22px; font-weight: 800;
+  color: var(--text);
+  display: flex; align-items: center; gap: 10px;
+}
+.logo-dot {
+  width: 10px; height: 10px;
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 12px var(--accent);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%,100% { box-shadow: 0 0 8px var(--accent); }
+  50% { box-shadow: 0 0 20px var(--accent), 0 0 40px rgba(0,229,160,.3); }
+}
+.nav-status {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; color: var(--muted);
+}
+.live-badge {
+  background: rgba(0,229,160,.1);
+  border: 1px solid rgba(0,229,160,.3);
+  color: var(--accent);
+  padding: 3px 10px; border-radius: 20px;
+  font-size: 11px; font-weight: 600; letter-spacing: .05em;
+  text-transform: uppercase;
+  display: flex; align-items: center; gap: 5px;
+}
+.live-badge::before {
+  content: '';
+  width: 6px; height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse 1.5s infinite;
+}
+
+/* ═══════════════════════════════════════════════
+   HERO
+═══════════════════════════════════════════════ */
+.hero {
+  position: relative; z-index: 1;
+  padding: 72px 32px 48px;
+  text-align: center;
+}
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(36px, 6vw, 72px);
+  font-weight: 800;
+  line-height: 1.05;
+  margin-bottom: 20px;
+}
+.hero h1 span {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.hero p {
+  color: var(--muted); font-size: 17px;
+  max-width: 500px; margin: 0 auto 40px;
+}
+.stats-row {
+  display: flex; justify-content: center; gap: 32px;
+  flex-wrap: wrap;
+}
+.stat-chip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 24px;
+  text-align: center;
+}
+.stat-chip .num {
+  font-family: var(--font-display);
+  font-size: 28px; font-weight: 800;
+  color: var(--accent);
+  line-height: 1;
+}
+.stat-chip .label {
+  font-size: 12px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .08em;
+  margin-top: 4px;
+}
+
+/* ═══════════════════════════════════════════════
+   MAIN LAYOUT
+═══════════════════════════════════════════════ */
+main {
+  position: relative; z-index: 1;
+  max-width: 1100px; margin: 0 auto;
+  padding: 0 24px 80px;
+}
+.section-title {
+  font-family: var(--font-display);
+  font-size: 22px; font-weight: 700;
+  margin-bottom: 24px;
+  display: flex; align-items: center; gap: 12px;
+}
+.section-title::after {
+  content: '';
+  flex: 1; height: 1px;
+  background: linear-gradient(90deg, var(--border), transparent);
+}
+
+/* ═══════════════════════════════════════════════
+   PARKING GRID
+═══════════════════════════════════════════════ */
+.parking-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+  margin-bottom: 48px;
+}
+.parking-slot {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 24px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: all .25s cubic-bezier(.4,0,.2,1);
+  position: relative;
+  overflow: hidden;
+}
+.parking-slot::before {
+  content: '';
+  position: absolute; inset: 0;
+  opacity: 0;
+  transition: opacity .3s;
+}
+.parking-slot.available { border-color: rgba(0,229,160,.3); }
+.parking-slot.available::before { background: radial-gradient(circle at center, rgba(0,229,160,.06), transparent 70%); }
+.parking-slot.available:hover { border-color: var(--accent); transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,229,160,.15); }
+.parking-slot.available:hover::before { opacity: 1; }
+.parking-slot.occupied { border-color: rgba(255,61,90,.3); cursor: not-allowed; }
+.parking-slot.occupied::before { background: radial-gradient(circle at center, rgba(255,61,90,.06), transparent 70%); opacity: 1; }
+.parking-slot.booked { border-color: rgba(255,107,53,.3); cursor: not-allowed; }
+.parking-slot.booked::before { background: radial-gradient(circle at center, rgba(255,107,53,.06), transparent 70%); opacity: 1; }
+.parking-slot.selected { border-color: var(--accent2); box-shadow: 0 0 0 3px rgba(124,106,247,.2); transform: translateY(-4px); }
+
+.slot-icon {
+  font-size: 36px; margin-bottom: 12px;
+  display: block;
+  filter: drop-shadow(0 0 8px currentColor);
+}
+.slot-name {
+  font-family: var(--font-display);
+  font-size: 18px; font-weight: 700;
+  margin-bottom: 6px;
+}
+.slot-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 20px;
+  font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .06em;
+}
+.badge-available { background: rgba(0,229,160,.1); color: var(--accent); }
+.badge-occupied  { background: rgba(255,61,90,.1); color: var(--red); }
+.badge-booked    { background: rgba(255,107,53,.1); color: var(--warn); }
+
+.slot-updated {
+  font-size: 11px; color: var(--muted);
+  margin-top: 8px;
+}
+
+/* ═══════════════════════════════════════════════
+   BOOKING FORM
+═══════════════════════════════════════════════ */
+#booking-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 36px;
+  margin-bottom: 48px;
+  display: none;
+  animation: slideIn .3s ease;
+}
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+#booking-section.visible { display: block; }
+
+.selected-slot-info {
+  background: linear-gradient(135deg, rgba(0,229,160,.08), rgba(124,106,247,.08));
+  border: 1px solid rgba(0,229,160,.2);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 28px;
+  display: flex; align-items: center; gap: 16px;
+}
+.selected-slot-info .slot-num {
+  font-family: var(--font-display);
+  font-size: 32px; font-weight: 800;
+  color: var(--accent);
+  background: rgba(0,229,160,.1);
+  width: 64px; height: 64px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.selected-slot-info .info p { font-size: 13px; color: var(--muted); }
+.selected-slot-info .info strong {
+  font-family: var(--font-display);
+  font-size: 18px; color: var(--text);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.form-group { display: flex; flex-direction: column; gap: 8px; }
+.form-group.full { grid-column: 1 / -1; }
+.form-group label {
+  font-size: 12px; font-weight: 600;
+  color: var(--muted); text-transform: uppercase; letter-spacing: .08em;
+}
+.form-group input, .form-group select {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  transition: border-color .2s;
+  outline: none;
+  width: 100%;
+}
+.form-group input:focus, .form-group select:focus {
+  border-color: var(--accent2);
+  box-shadow: 0 0 0 3px rgba(124,106,247,.15);
+}
+.form-group input::placeholder { color: var(--muted); }
+
+.price-calc {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-top: 8px;
+  grid-column: 1 / -1;
+}
+.price-row {
+  display: flex; justify-content: space-between;
+  align-items: center; padding: 6px 0;
+  font-size: 14px;
+}
+.price-row:not(:last-child) { border-bottom: 1px solid var(--border); }
+.price-row .label { color: var(--muted); }
+.price-row .val { font-weight: 600; }
+.price-row.total .label { font-weight: 700; color: var(--text); font-size: 16px; }
+.price-row.total .val { color: var(--accent); font-family: var(--font-display); font-size: 22px; font-weight: 800; }
+
+.btn-pay {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, var(--accent), #00c87a);
+  color: #000;
+  border: none;
+  border-radius: 12px;
+  padding: 16px 32px;
+  font-family: var(--font-display);
+  font-size: 16px; font-weight: 800;
+  cursor: pointer;
+  width: 100%;
+  transition: all .2s;
+  margin-top: 8px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.btn-pay:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,229,160,.35); }
+.btn-pay:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+.btn-cancel {
+  grid-column: 1 / -1;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 24px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all .2s;
+}
+.btn-cancel:hover { color: var(--red); border-color: var(--red); }
+
+/* ═══════════════════════════════════════════════
+   BOOKINGS TABLE
+═══════════════════════════════════════════════ */
+.bookings-table-wrap {
+  overflow-x: auto;
+  border-radius: var(--card-radius);
+  border: 1px solid var(--border);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+thead {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+th {
+  padding: 14px 16px;
+  text-align: left;
+  font-family: var(--font-display);
+  font-size: 12px; font-weight: 700;
+  color: var(--muted); text-transform: uppercase; letter-spacing: .08em;
+}
+td { padding: 14px 16px; border-bottom: 1px solid rgba(42,42,53,.5); }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(255,255,255,.02); }
+
+.tag {
+  display: inline-flex; padding: 3px 10px;
+  border-radius: 20px; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .05em;
+}
+.tag-paid    { background: rgba(0,229,160,.1); color: var(--accent); }
+.tag-pending { background: rgba(255,107,53,.1); color: var(--warn); }
+.tag-failed  { background: rgba(255,61,90,.1); color: var(--red); }
+.tag-active  { background: rgba(124,106,247,.1); color: var(--accent2); }
+.tag-cancelled { background: rgba(107,107,128,.1); color: var(--muted); }
+
+/* ═══════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════ */
+#toast-container {
+  position: fixed; bottom: 24px; right: 24px;
+  z-index: 9999; display: flex; flex-direction: column; gap: 8px;
+}
+.toast {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 20px;
+  min-width: 280px;
+  box-shadow: 0 8px 32px rgba(0,0,0,.4);
+  display: flex; align-items: center; gap: 12px;
+  animation: toastIn .3s ease;
+  font-size: 14px;
+}
+.toast.success { border-color: rgba(0,229,160,.4); }
+.toast.error   { border-color: rgba(255,61,90,.4); }
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* ═══════════════════════════════════════════════
+   MODAL OVERLAY
+═══════════════════════════════════════════════ */
+#modal {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,.7); backdrop-filter: blur(8px);
+  display: none; align-items: center; justify-content: center;
+}
+#modal.open { display: flex; }
+.modal-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 40px; max-width: 400px; width: 90%;
+  text-align: center;
+  animation: popIn .3s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes popIn {
+  from { opacity: 0; transform: scale(.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.modal-icon { font-size: 64px; margin-bottom: 16px; }
+.modal-title { font-family: var(--font-display); font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+.modal-msg { color: var(--muted); margin-bottom: 28px; line-height: 1.7; }
+.modal-detail {
+  background: var(--surface2); border-radius: 12px;
+  padding: 16px; margin-bottom: 24px; font-size: 14px;
+  border: 1px solid var(--border);
+}
+.modal-detail div { display: flex; justify-content: space-between; padding: 4px 0; }
+.modal-detail span { color: var(--muted); }
+.modal-close {
+  background: var(--accent); color: #000;
+  border: none; border-radius: 10px;
+  padding: 14px 32px;
+  font-family: var(--font-display); font-size: 15px; font-weight: 800;
+  cursor: pointer; width: 100%;
+  transition: all .2s;
+}
+.modal-close:hover { box-shadow: 0 6px 20px rgba(0,229,160,.3); }
+
+/* ═══════════════════════════════════════════════
+   LOADING
+═══════════════════════════════════════════════ */
+.loader {
+  width: 20px; height: 20px;
+  border: 2px solid rgba(0,229,160,.2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .6s linear infinite;
+  display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ═══════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════ */
+@media (max-width: 600px) {
+  header { padding: 0 16px; }
+  .hero { padding: 40px 16px 32px; }
+  main { padding: 0 16px 60px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .form-group.full { grid-column: 1; }
+  .btn-pay { grid-column: 1; }
+  .btn-cancel { grid-column: 1; }
+  .price-calc { grid-column: 1; }
+  #booking-section { padding: 24px 20px; }
+  .stats-row { gap: 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ─── HEADER ─── -->
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    SmartPark
+  </div>
+  <div class="nav-status">
+    <span class="live-badge">Live</span>
+    <span id="connection-status">Connecting…</span>
+  </div>
+</header>
+
+<!-- ─── HERO ─── -->
+<div class="hero">
+  <h1>Find &amp; Book<br /><span>Your Parking Spot</span></h1>
+  <p>Real-time availability powered by IoT sensors. Reserve instantly, pay securely.</p>
+  <div class="stats-row">
+    <div class="stat-chip">
+      <div class="num" id="stat-available">—</div>
+      <div class="label">Available</div>
+    </div>
+    <div class="stat-chip">
+      <div class="num" id="stat-occupied">—</div>
+      <div class="label">Occupied</div>
+    </div>
+    <div class="stat-chip">
+      <div class="num">₹20</div>
+      <div class="label">Per Hour</div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MAIN ─── -->
+<main>
+
+  <!-- PARKING GRID -->
+  <div class="section-title">Parking Slots</div>
+  <div class="parking-grid" id="parking-grid">
+    <!-- dynamically rendered -->
+    <div style="color:var(--muted); padding:20px; grid-column:1/-1; text-align:center;">
+      <div class="loader"></div><br/>Loading slots…
+    </div>
+  </div>
+
+  <!-- BOOKING FORM -->
+  <div id="booking-section">
+    <div class="section-title">Book Slot</div>
+    <div class="selected-slot-info">
+      <div class="slot-num" id="form-slot-num">—</div>
+      <div class="info">
+        <p>Selected Slot</p>
+        <strong id="form-slot-name">—</strong>
+        <p id="form-slot-status" style="color:var(--accent); font-size:13px;">Available</p>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="user-name" placeholder="Arjun Kumar" required />
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="user-email" placeholder="arjun@email.com" required />
+      </div>
+      <div class="form-group">
+        <label>Phone</label>
+        <input type="tel" id="user-phone" placeholder="+91 98765 43210" required />
+      </div>
+      <div class="form-group">
+        <label>Vehicle Number</label>
+        <input type="text" id="vehicle-num" placeholder="TN 39 AB 1234" required />
+      </div>
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="booking-date" required />
+      </div>
+      <div class="form-group">
+        <label>Start Time</label>
+        <input type="time" id="start-time" required />
+      </div>
+      <div class="form-group">
+        <label>End Time</label>
+        <input type="time" id="end-time" required />
+      </div>
+      <div class="form-group">
+        <label></label>
+      </div>
+
+      <!-- Price Summary -->
+      <div class="price-calc">
+        <div class="price-row"><span class="label">Rate</span><span class="val">₹20 / hour</span></div>
+        <div class="price-row"><span class="label">Duration</span><span class="val" id="calc-duration">0 hrs</span></div>
+        <div class="price-row total"><span class="label">Total</span><span class="val" id="calc-total">₹0</span></div>
+      </div>
+
+      <button class="btn-pay" id="pay-btn" onclick="initiatePayment()">
+        🔒 Pay &amp; Confirm Booking
+      </button>
+      <button class="btn-cancel" onclick="closeBookingForm()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- BOOKINGS TABLE -->
+  <div class="section-title" style="margin-top:16px;">Recent Bookings</div>
+  <div class="bookings-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Booking ID</th>
+          <th>Slot</th>
+          <th>Name</th>
+          <th>Vehicle</th>
+          <th>Date</th>
+          <th>Time</th>
+          <th>Amount</th>
+          <th>Payment</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="bookings-tbody">
+        <tr><td colspan="9" style="text-align:center; color:var(--muted); padding:24px;">No bookings yet</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+
+<!-- ─── SUCCESS MODAL ─── -->
+<div id="modal">
+  <div class="modal-box">
+    <div class="modal-icon">✅</div>
+    <div class="modal-title" id="modal-title">Booking Confirmed!</div>
+    <div class="modal-msg" id="modal-msg">Your parking slot has been reserved successfully.</div>
+    <div class="modal-detail" id="modal-detail"></div>
+    <button class="modal-close" onclick="closeModal()">Done</button>
+  </div>
+</div>
+
+<!-- ─── TOAST ─── -->
+<div id="toast-container"></div>
+
+<!-- ═══════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════ -->
+<script>
+// ─── CONFIG ──────────────────────────────────────────────────────────────────
+const SUPABASE_URL     = 'https://kxqtuwckyaemqnlcwevu.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt4cXR1d2NreWFlbXFubGN3ZXZ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3NTA5NTgsImV4cCI6MjA5MTMyNjk1OH0.vJ5mLeQYK635vDRTVse_m_q1DKDdS_3TjBlsNGGuLk8';
+const RAZORPAY_KEY_ID  = 'rzp_test_SbVnOtCyWyiK5p';  // or rzp_live_...
+const RATE_PER_HOUR    = 20; // ₹20 per hour
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let slots = [];
+let selectedSlot = null;
+let currentBookingId = null;
+
+// ─── BOOT ─────────────────────────────────────────────────────────────────────
+(async () => {
+  setDefaultDate();
+  await loadSlots();
+  await loadBookings();
+  subscribeToSlots();
+})();
+
+function setDefaultDate() {
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('booking-date').value = today;
+  document.getElementById('booking-date').min = today;
+
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  document.getElementById('start-time').value = `${hh}:${mm}`;
+
+  const end = new Date(now.getTime() + 3600000);
+  const eh = String(end.getHours()).padStart(2,'0');
+  const em = String(end.getMinutes()).padStart(2,'0');
+  document.getElementById('end-time').value = `${eh}:${em}`;
+}
+
+// ─── LOAD SLOTS ───────────────────────────────────────────────────────────────
+async function loadSlots() {
+  const { data, error } = await db
+    .from('parking_slots')
+    .select('*')
+    .order('slot_number');
+
+  if (error) {
+    showToast('Failed to load slots: ' + error.message, 'error');
+    document.getElementById('connection-status').textContent = 'Error';
+    return;
+  }
+
+  slots = data;
+  renderSlots();
+  updateStats();
+  document.getElementById('connection-status').textContent = 'Connected';
+}
+
+// ─── RENDER SLOTS ─────────────────────────────────────────────────────────────
+function renderSlots() {
+  const grid = document.getElementById('parking-grid');
+  grid.innerHTML = '';
+
+  slots.forEach(slot => {
+    const state = slot.is_occupied ? 'occupied' : slot.is_booked ? 'booked' : 'available';
+    const icon  = state === 'available' ? '🟢' : state === 'occupied' ? '🚗' : '🔒';
+    const label = state === 'available' ? 'Available' : state === 'occupied' ? 'Occupied' : 'Booked';
+    const badgeCls = `badge-${state}`;
+    const isSelected = selectedSlot && selectedSlot.id === slot.id;
+
+    const el = document.createElement('div');
+    el.className = `parking-slot ${state}${isSelected ? ' selected' : ''}`;
+    el.dataset.id = slot.id;
+    el.innerHTML = `
+      <span class="slot-icon">${icon}</span>
+      <div class="slot-name">${slot.slot_name}</div>
+      <span class="slot-badge ${badgeCls}">${label}</span>
+      <div class="slot-updated">Updated just now</div>
+    `;
+
+    if (state === 'available') {
+      el.onclick = () => selectSlot(slot);
+    }
+
+    grid.appendChild(el);
+  });
+}
+
+// ─── UPDATE STATS ─────────────────────────────────────────────────────────────
+function updateStats() {
+  const avail = slots.filter(s => !s.is_occupied && !s.is_booked).length;
+  const occ   = slots.filter(s => s.is_occupied).length;
+  document.getElementById('stat-available').textContent = avail;
+  document.getElementById('stat-occupied').textContent  = occ;
+}
+
+// ─── REALTIME SUBSCRIPTION ────────────────────────────────────────────────────
+function subscribeToSlots() {
+  db.channel('parking_slots_changes')
+    .on('postgres_changes', {
+      event: '*',
+      schema: 'public',
+      table: 'parking_slots'
+    }, payload => {
+      const idx = slots.findIndex(s => s.id === payload.new.id);
+      if (idx !== -1) slots[idx] = payload.new;
+      else slots.push(payload.new);
+      renderSlots();
+      updateStats();
+      showToast(`Slot ${payload.new.slot_name} updated`, 'success');
+    })
+    .subscribe();
+}
+
+// ─── SELECT SLOT ──────────────────────────────────────────────────────────────
+function selectSlot(slot) {
+  selectedSlot = slot;
+  renderSlots();
+
+  document.getElementById('form-slot-num').textContent  = slot.slot_number;
+  document.getElementById('form-slot-name').textContent = slot.slot_name;
+
+  const section = document.getElementById('booking-section');
+  section.classList.add('visible');
+  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  calcPrice();
+}
+
+// ─── CLOSE FORM ───────────────────────────────────────────────────────────────
+function closeBookingForm() {
+  selectedSlot = null;
+  renderSlots();
+  document.getElementById('booking-section').classList.remove('visible');
+}
+
+// ─── PRICE CALC ───────────────────────────────────────────────────────────────
+function calcPrice() {
+  const s = document.getElementById('start-time').value;
+  const e = document.getElementById('end-time').value;
+  if (!s || !e) return;
+
+  const [sh,sm] = s.split(':').map(Number);
+  const [eh,em] = e.split(':').map(Number);
+  const diff = (eh*60+em) - (sh*60+sm);
+
+  if (diff <= 0) {
+    document.getElementById('calc-duration').textContent = '—';
+    document.getElementById('calc-total').textContent = '₹0';
+    return;
+  }
+
+  const hrs = diff / 60;
+  const total = Math.ceil(hrs * RATE_PER_HOUR);
+  document.getElementById('calc-duration').textContent = `${hrs.toFixed(1)} hrs`;
+  document.getElementById('calc-total').textContent = `₹${total}`;
+}
+document.getElementById('start-time').addEventListener('change', calcPrice);
+document.getElementById('end-time').addEventListener('change', calcPrice);
+
+// ─── VALIDATE FORM ────────────────────────────────────────────────────────────
+function getFormData() {
+  const name    = document.getElementById('user-name').value.trim();
+  const email   = document.getElementById('user-email').value.trim();
+  const phone   = document.getElementById('user-phone').value.trim();
+  const vehicle = document.getElementById('vehicle-num').value.trim();
+  const date    = document.getElementById('booking-date').value;
+  const start   = document.getElementById('start-time').value;
+  const end     = document.getElementById('end-time').value;
+
+  if (!name||!email||!phone||!vehicle||!date||!start||!end) {
+    showToast('Please fill all fields', 'error'); return null;
+  }
+
+  const [sh,sm] = start.split(':').map(Number);
+  const [eh,em] = end.split(':').map(Number);
+  const diff = (eh*60+em) - (sh*60+sm);
+  if (diff <= 0) { showToast('End time must be after start time', 'error'); return null; }
+
+  const hrs   = diff / 60;
+  const amount = Math.ceil(hrs * RATE_PER_HOUR);
+
+  return { name, email, phone, vehicle, date, start, end, hrs, amount };
+}
+
+// ─── INITIATE PAYMENT ─────────────────────────────────────────────────────────
+async function initiatePayment() {
+  if (!selectedSlot) { showToast('Please select a slot', 'error'); return; }
+
+  const fd = getFormData();
+  if (!fd) return;
+
+  const btn = document.getElementById('pay-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="loader"></div> Creating booking…';
+
+  // 1. Create booking in Supabase (pending)
+  const { data: bookResult, error: bookErr } = await db.rpc('book_slot', {
+    p_slot_number:    selectedSlot.slot_number,
+    p_user_name:      fd.name,
+    p_user_email:     fd.email,
+    p_user_phone:     fd.phone,
+    p_vehicle_number: fd.vehicle,
+    p_booking_date:   fd.date,
+    p_start_time:     fd.start,
+    p_end_time:       fd.end,
+    p_amount:         fd.amount
+  });
+
+  if (bookErr || !bookResult.success) {
+    showToast(bookErr?.message || bookResult?.message || 'Booking failed', 'error');
+    btn.disabled = false;
+    btn.innerHTML = '🔒 Pay & Confirm Booking';
+    return;
+  }
+
+  currentBookingId = bookResult.booking_id;
+  // 2. Open Razorpay
+  const options = {
+    key: RAZORPAY_KEY_ID, 
+    amount: fd.amount * 100, // paise
+    currency: 'INR',
+    name: 'SmartPark',
+    description: `Parking Slot ${selectedSlot.slot_name} — ${fd.date}`,
+    image: '',
+    handler: async (response) => {
+      await confirmPayment(response, fd);
+    },
+    prefill: {
+      name: fd.name,
+      email: fd.email,
+      contact: fd.phone
+    },
+    notes: {
+      booking_id: currentBookingId,
+      slot: selectedSlot.slot_name
+    },
+    theme: { color: '#00e5a0' },
+    modal: {
+      ondismiss: async () => {
+        // Cancel booking if payment dismissed
+        await db.rpc('cancel_booking', { p_booking_id: currentBookingId });
+        await loadSlots();
+        showToast('Payment cancelled. Booking released.', 'error');
+        btn.disabled = false;
+        btn.innerHTML = '🔒 Pay & Confirm Booking';
+      }
+    }
+  };
+
+  const rzp = new Razorpay(options);
+  rzp.open();
+
+  btn.disabled = false;
+  btn.innerHTML = '🔒 Pay & Confirm Booking';
+}
+
+// ─── CONFIRM PAYMENT ──────────────────────────────────────────────────────────
+async function confirmPayment(response, fd) {
+  const { error } = await db.rpc('confirm_payment', {
+    p_booking_id:          currentBookingId,
+    p_razorpay_order_id:   response.razorpay_order_id || 'N/A',
+    p_razorpay_payment_id: response.razorpay_payment_id
+  });
+
+  if (error) {
+    showToast('Payment recorded but confirmation failed. Contact support.', 'error');
+    return;
+  }
+
+  await loadSlots();
+  await loadBookings();
+  closeBookingForm();
+
+  // Show success modal
+  document.getElementById('modal-title').textContent = 'Booking Confirmed! 🎉';
+  document.getElementById('modal-msg').textContent   = 'Your parking spot is reserved. Show this confirmation on arrival.';
+  document.getElementById('modal-detail').innerHTML  = `
+    <div><span>Booking ID</span><strong>${currentBookingId.slice(0,8).toUpperCase()}</strong></div>
+    <div><span>Slot</span><strong>${selectedSlot.slot_name}</strong></div>
+    <div><span>Date</span><strong>${fd.date}</strong></div>
+    <div><span>Time</span><strong>${fd.start} – ${fd.end}</strong></div>
+    <div><span>Vehicle</span><strong>${fd.vehicle}</strong></div>
+    <div><span>Amount Paid</span><strong style="color:var(--accent)">₹${fd.amount}</strong></div>
+    <div><span>Payment ID</span><strong>${response.razorpay_payment_id}</strong></div>
+  `;
+  document.getElementById('modal').classList.add('open');
+
+  showToast('Booking confirmed! Payment successful.', 'success');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+}
+
+// ─── LOAD BOOKINGS TABLE ──────────────────────────────────────────────────────
+async function loadBookings() {
+  const { data, error } = await db
+    .from('bookings')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(20);
+
+  const tbody = document.getElementById('bookings-tbody');
+  if (error || !data || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:var(--muted); padding:24px;">No bookings yet</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map(b => `
+    <tr>
+      <td style="font-family:monospace; font-size:12px; color:var(--muted)">${b.id.slice(0,8).toUpperCase()}</td>
+      <td><strong>Slot ${b.slot_number}</strong></td>
+      <td>${b.user_name}</td>
+      <td style="font-family:monospace">${b.vehicle_number}</td>
+      <td>${b.booking_date}</td>
+      <td>${b.start_time?.slice(0,5)} – ${b.end_time?.slice(0,5)}</td>
+      <td style="color:var(--accent); font-weight:700">₹${b.amount}</td>
+      <td><span class="tag tag-${b.payment_status}">${b.payment_status}</span></td>
+      <td><span class="tag tag-${b.status}">${b.status}</span></td>
+    </tr>
+  `).join('');
+}
+
+// ─── TOAST ────────────────────────────────────────────────────────────────────
+function showToast(msg, type = 'success') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${type === 'success' ? '✅' : '❌'}</span><span>${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
+}
+</script>
+</body>
+</html>
